@@ -51,11 +51,11 @@ class BunkerPickupReportResource extends Resource
         return $schema->components([
             Section::make('Вывоз')
                 ->schema([
-                    TextEntry::make('report_type')->label('Тип вывоза')->formatStateUsing(fn (?string $state): string => $state === 'trip' ? 'Ходка' : 'Бункеры'),
+                    TextEntry::make('report_type')->label('Тип вывоза')->formatStateUsing(fn (?string $state): string => $state === 'hourly' ? 'Почасовая работа' : ($state === 'trip' ? 'Ходка' : 'Бункеры')),
                     TextEntry::make('completed_at')->label('Дата')->dateTime('d.m.Y H:i'),
                     TextEntry::make('contractor')->label('Контрагент'),
                     TextEntry::make('driver_name')->label('Водитель')->placeholder('Не указан'),
-                    TextEntry::make('billing_units')->label(fn (BunkerPickupReport $record): string => $record->report_type === 'trip' ? 'Количество ходок' : 'Количество к оплате')->formatStateUsing(fn ($state): string => number_format((float) $state, 2, ',', ' ')),
+                    TextEntry::make('billing_units')->label(fn (BunkerPickupReport $record): string => $record->report_type === 'hourly' ? 'Количество часов' : ($record->report_type === 'trip' ? 'Количество ходок' : 'Количество к оплате'))->formatStateUsing(fn ($state): string => number_format((float) $state, 2, ',', ' ')),
                     TextEntry::make('cleanup_status')
                         ->label('Уборка')
                         ->formatStateUsing(fn (string $state): string => static::cleanupLabel($state)),
@@ -83,8 +83,14 @@ class BunkerPickupReportResource extends Resource
                     TextEntry::make('address')->label('Площадка'),
                     TextEntry::make('cash_income')->label('Получено наличными')->money('RUB')->visible(fn (BunkerPickupReport $record): bool => $record->cash_income !== null),
                 ])->columns(2)->columnSpanFull(),
+            Section::make('Почасовая работа')
+                ->visible(fn (BunkerPickupReport $record): bool => $record->report_type === 'hourly')
+                ->schema([
+                    TextEntry::make('district')->label('Район')->placeholder('—'),
+                    TextEntry::make('address')->label('Площадка'),
+                ])->columns(2)->columnSpanFull(),
             Section::make('Бункеры')
-                ->visible(fn (BunkerPickupReport $record): bool => $record->report_type !== 'trip')
+                ->visible(fn (BunkerPickupReport $record): bool => $record->report_type === 'bunker')
                 ->schema([
                     ViewEntry::make('items')
                         ->hiddenLabel()
@@ -139,9 +145,9 @@ class BunkerPickupReportResource extends Resource
                     ->visible(fn (): bool => ! (Filament::auth()->user() instanceof CounterpartyUser))
                     ->color(fn (?string $state): string => filled($state) ? 'primary' : 'gray')
                     ->url(fn (?string $state): ?string => static::counterpartySearchUrl($state)),
-                TextColumn::make('report_type')->label('Тип')->formatStateUsing(fn (?string $state): string => $state === 'trip' ? 'Ходка' : 'Бункеры')->badge(),
+                TextColumn::make('report_type')->label('Тип')->formatStateUsing(fn (?string $state): string => $state === 'hourly' ? 'Почасовая работа' : ($state === 'trip' ? 'Ходка' : 'Бункеры'))->badge(),
                 TextColumn::make('items_count')->label('Бункеров')->counts('items')
-                    ->formatStateUsing(fn ($state, BunkerPickupReport $record): string => $record->report_type === 'trip' ? '—' : (string) $state),
+                    ->formatStateUsing(fn ($state, BunkerPickupReport $record): string => $record->report_type !== 'bunker' ? '—' : (string) $state),
                 TextColumn::make('trips_count')->label('Ходок')->placeholder('—'),
                 TextColumn::make('trip_volume_m3')->label('Объём ходок, м³')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('sheets_status')->label('Запись в Google Sheets')->badge()

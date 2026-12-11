@@ -381,6 +381,7 @@ class CounterpartyResource extends Resource
         return [
             self::OPERATION_TYPE_CONTAINER_PICKUP => self::OPERATION_TYPE_CONTAINER_PICKUP,
             self::OPERATION_TYPE_TRIP_REMOVAL => self::OPERATION_TYPE_TRIP_REMOVAL,
+            'hourly_work' => 'Почасовая работа',
         ];
     }
 

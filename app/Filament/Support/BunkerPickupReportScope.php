@@ -28,7 +28,7 @@ class BunkerPickupReportScope
                     }
                 });
             })->orWhere(function (Builder $trips) use ($districts): void {
-                $trips->where('report_type', 'trip')->where(function (Builder $locations) use ($districts): void {
+                $trips->whereIn('report_type', ['trip', 'hourly'])->where(function (Builder $locations) use ($districts): void {
                     foreach ($districts as $district) {
                         $locations->orWhereRaw('LOWER(district) LIKE ?', ['%'.mb_strtolower($district).'%']);
                     }
