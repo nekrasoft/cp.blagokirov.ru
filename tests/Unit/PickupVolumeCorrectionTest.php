@@ -24,7 +24,7 @@ class PickupVolumeCorrectionTest extends TestCase
         parent::setUp();
         Schema::create('works', function (Blueprint $t): void {
             $t->id(); $t->string('counterparty_name')->nullable(); $t->date('date')->nullable(); $t->string('sheet_row_hash')->unique(); $t->unsignedBigInteger('invoice_id')->nullable();
-            $t->decimal('volume',12,2); $t->decimal('tariff',12,2); $t->decimal('revenue',14,2);
+            $t->decimal('volume',12,2); $t->decimal('tariff',12,2)->nullable(); $t->decimal('revenue',14,2);
         });
         Schema::create('bunker_pickup_reports', function (Blueprint $t): void {
             $t->id(); $t->string('submission_key')->unique(); $t->string('report_type');
@@ -32,6 +32,7 @@ class PickupVolumeCorrectionTest extends TestCase
             $t->text('sheet_row'); $t->string('sheets_status'); $t->dateTime('sheets_next_attempt_at')->nullable();
             $t->string('sheets_delivery_token')->nullable(); $t->text('sheets_error')->nullable();
         });
+        Schema::create('bunker_pickup_items', function (Blueprint $t): void { $t->id(); $t->unsignedBigInteger('report_id'); $t->decimal('estimated_volume_m3',12,2); });
         $migration = require database_path('migrations/2026_12_12_000025_add_pickup_volume_corrections.php');
         $migration->up(); $migration->up();
         $this->service = new PickupVolumeCorrectionService;
@@ -45,8 +46,29 @@ class PickupVolumeCorrectionTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['bunker_pickup_volume_corrections','bunker_pickup_reports','works'] as $table) { Schema::dropIfExists($table); }
+        foreach (['bunker_pickup_volume_corrections','bunker_pickup_items','bunker_pickup_reports','works'] as $table) { Schema::dropIfExists($table); }
         parent::tearDown();
+    }
+
+    public function test_bunker_volume_correction_keeps_units_revenue_and_original_estimate(): void
+    {
+        $row=$this->report->sheet_row;
+        unset($row['Единица тарифа'], $row['Объём, м³']);
+        $row['Структура']='ЮЛ - Контейнеры';
+        $this->report->update(['report_type'=>'bunker','trip_volume_m3'=>0,'sheet_row'=>$row]);
+        DB::table('bunker_pickup_items')->insert(['report_id'=>$this->report->id,'estimated_volume_m3'=>8]);
+        DB::table('works')->where('id',1)->update(['volume'=>8,'tariff'=>null,'revenue'=>2000,'invoice_id'=>11]);
+        $this->service->correct($this->report,$this->actor,'10','Уточнение по фото',0,11);
+        $report=$this->report->fresh(); $work=Work::findOrFail(1);
+        $this->assertSame('8.00',$report->reportedVolumeM3());
+        $this->assertSame('10.00',$report->corrected_volume_m3);
+        $this->assertSame('1',$report->sheet_row['Объект']);
+        $this->assertArrayNotHasKey('Единица тарифа',$report->sheet_row);
+        $this->assertSame('2000.00',$work->revenue);
+        $this->assertNull($work->tariff);
+        $this->assertTrue($work->invoice_review_required);
+        $this->assertSame('2000.00',$work->invoice_review_details['revenue_after']);
+        $this->assertEquals(8,$report->volumeCorrections()->first()->from_volume);
     }
 
     public function test_correction_action_is_hidden_for_readonly_admin(): void

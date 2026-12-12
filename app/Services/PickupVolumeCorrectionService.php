@@ -13,6 +13,7 @@ class PickupVolumeCorrectionService
 {
     public function linkedWork(BunkerPickupReport $report): ?Work
     {
+        if (! $report->submission_key || ! $report->sheet_row) { return null; }
         $work = Work::query()->where('pickup_submission_key', $report->submission_key)->first();
         if ($work || ! $report->submission_key || ! $report->sheet_row) { return $work; }
         $row = $report->sheet_row;
@@ -35,10 +36,10 @@ class PickupVolumeCorrectionService
         }
         DB::transaction(function () use ($report, $actor, $volume, $reason, $expectedRevision, $expectedInvoiceId): void {
             $report = BunkerPickupReport::query()->lockForUpdate()->findOrFail($report->id);
-            if ($report->report_type !== 'trip' || ($report->sheet_row['Единица тарифа'] ?? '') !== 'м³'
+            if (! $report->supportsVolumeCorrection()
                 || $report->cash_income !== null || $report->sheets_status !== 'sent'
                 || (int) $report->volume_revision !== $expectedRevision) {
-                throw ValidationException::withMessages(['volume' => 'Обновите страницу. Корректировать можно доставленный отчёт с тарифом за м³, после завершения предыдущей корректировки.']);
+                throw ValidationException::withMessages(['volume' => 'Обновите страницу. Корректировать можно доставленный отчёт о ходках или бункерах, после завершения предыдущей корректировки.']);
             }
             $linked = $this->linkedWork($report);
             if (! $linked) {
@@ -51,7 +52,7 @@ class PickupVolumeCorrectionService
             if ($work->pickup_submission_key && $work->pickup_submission_key !== $report->submission_key) {
                 throw ValidationException::withMessages(['volume' => 'Работа связана с другим отчётом. Нужна проверка данных.']);
             }
-            $previous = $report->corrected_volume_m3 ?? $report->trip_volume_m3;
+            $previous = $report->corrected_volume_m3 ?? $report->reportedVolumeM3();
             if (round((float) $previous, 2) === round((float) $volume, 2)) {
                 throw ValidationException::withMessages(['volume' => 'Новый объём совпадает с текущим.']);
             }
@@ -76,7 +77,8 @@ class PickupVolumeCorrectionService
                 $work->invoice_review_required = true;
                 $work->invoice_review_details = ['invoice_id' => $work->invoice_id, 'volume_before' => $work->volume,
                     'volume_after' => $row['Объём, м³'], 'revenue_before' => $work->revenue,
-                    'revenue_after' => number_format(round((float) $volume * (float) $work->tariff, 2), 2, '.', '')];
+                    'revenue_after' => $report->report_type === 'bunker' ? $work->revenue
+                        : number_format(round((float) $volume * (float) $work->tariff, 2), 2, '.', '')];
             }
             $work->save();
         });

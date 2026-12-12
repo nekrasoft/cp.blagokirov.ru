@@ -29,6 +29,19 @@ class BunkerPickupReport extends Model
         'created_at' => 'datetime',
     ];
 
+    public function reportedVolumeM3(): string
+    {
+        return number_format($this->report_type === 'bunker'
+            ? (float) $this->items->sum('estimated_volume_m3') : (float) $this->trip_volume_m3, 2, '.', '');
+    }
+
+    public function supportsVolumeCorrection(): bool
+    {
+        $unit = $this->sheet_row['Единица тарифа'] ?? '';
+        return ($this->report_type === 'trip' && $unit === 'м³')
+            || ($this->report_type === 'bunker' && in_array($unit, ['', 'бункер'], true));
+    }
+
     public function work(): HasOne
     {
         return $this->hasOne(Work::class, 'pickup_submission_key', 'submission_key');

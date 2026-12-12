@@ -38,8 +38,7 @@ class ViewBunkerPickupReport extends ViewRecord
 
     private function canCorrectVolume(): bool
     {
-        return $this->canManageCorrections() && $this->getRecord()->report_type === 'trip'
-            && ($this->getRecord()->sheet_row['Единица тарифа'] ?? '') === 'м³';
+        return $this->canManageCorrections() && $this->getRecord()->supportsVolumeCorrection();
     }
 
     protected function getHeaderActions(): array
@@ -50,6 +49,10 @@ class ViewBunkerPickupReport extends ViewRecord
                 ->visible(fn (): bool => $this->canCorrectVolume())
                 ->modalDescription(function (): string {
                     $work = app(PickupVolumeCorrectionService::class)->linkedWork($this->getRecord());
+                    if ($this->getRecord()->report_type === 'bunker') {
+                        return 'Изменится только учётный объём. Количество бункеров, тариф и стоимость сохранятся.'
+                            .($work?->invoice_id ? ' Работа включена в счёт №'.($work->invoice?->invoice_number ?? $work->invoice_id).': потребуется сверить объём в документах.' : '');
+                    }
                     return $work?->invoice_id
                         ? 'Работа включена в счёт №'.($work->invoice?->invoice_number ?? $work->invoice_id).'. После корректировки потребуется вручную сверить счёт и связанные документы. Выставленные суммы автоматически не изменятся.'
                         : 'Объём и выручка будут обновлены в Google-таблице и работе. До завершения доставки работа не попадёт в новый счёт.';
@@ -58,12 +61,15 @@ class ViewBunkerPickupReport extends ViewRecord
                     Hidden::make('invoice_id')->default(fn () => app(PickupVolumeCorrectionService::class)->linkedWork($this->getRecord())?->invoice_id),
                     Hidden::make('revision')->default(fn (): int => (int) $this->getRecord()->volume_revision),
                     TextInput::make('volume')->label('Итоговый объём, м³')->required()->numeric()->minValue(0.01)->maxValue(100000)
-                        ->default(fn () => $this->getRecord()->corrected_volume_m3 ?? $this->getRecord()->trip_volume_m3)
+                        ->default(fn () => $this->getRecord()->corrected_volume_m3 ?? $this->getRecord()->reportedVolumeM3())
                         ->live(debounce: 400)
                         ->helperText(function (Get $get): string {
                             $work = app(PickupVolumeCorrectionService::class)->linkedWork($this->getRecord());
                             $volume = (float) str_replace(',', '.', (string) $get('volume'));
-                            $previous = (float) ($this->getRecord()->corrected_volume_m3 ?? $this->getRecord()->trip_volume_m3);
+                            $previous = (float) ($this->getRecord()->corrected_volume_m3 ?? $this->getRecord()->reportedVolumeM3());
+                            if ($this->getRecord()->report_type === 'bunker') {
+                                return 'Изменение: '.number_format($volume - $previous, 2, ',', ' ').' м³. Стоимость сохраняется: '.number_format((float) $work?->revenue, 2, ',', ' ').' ₽.';
+                            }
                             return 'Изменение: '.number_format($volume - $previous, 2, ',', ' ').' м³. Ожидаемая сумма: '.number_format($volume * (float) $work?->tariff, 2, ',', ' ').' ₽. Точный расчёт — по сохранённому тарифу строки таблицы.';
                         }),
                     Textarea::make('reason')->label('Причина корректировки')->required()->maxLength(2000),

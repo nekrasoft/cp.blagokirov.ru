@@ -94,6 +94,10 @@ class BunkerPickupReportResource extends Resource
             Section::make('Бункеры')
                 ->visible(fn (BunkerPickupReport $record): bool => $record->report_type === 'bunker')
                 ->schema([
+                    TextEntry::make('reported_volume_m3')->label('Расчётный объём бункеров, м³')
+                        ->state(fn (BunkerPickupReport $record): string => $record->reportedVolumeM3()),
+                    TextEntry::make('corrected_volume_m3')->label('Исправленный учётный объём, м³')->placeholder('Не корректировался')
+                        ->visible(fn (): bool => static::correctionsAvailable()),
                     ViewEntry::make('items')
                         ->hiddenLabel()
                         ->view('filament.infolists.components.bunker-pickup-items')
