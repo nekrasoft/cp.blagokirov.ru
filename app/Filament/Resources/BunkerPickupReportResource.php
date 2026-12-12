@@ -78,7 +78,9 @@ class BunkerPickupReportResource extends Resource
                 ->visible(fn (BunkerPickupReport $record): bool => $record->report_type === 'trip')
                 ->schema([
                     TextEntry::make('trips_count')->label('Количество ходок'),
-                    TextEntry::make('trip_volume_m3')->label('Общий объём, м³')->formatStateUsing(fn ($state): string => number_format((float) $state, 2, ',', ' ')),
+                    TextEntry::make('corrected_volume_m3')->label('Исправленный объём, м³')->placeholder('Не корректировался')
+                        ->visible(fn (): bool => static::correctionsAvailable()),
+                    TextEntry::make('trip_volume_m3')->label('Объём водителя, м³')->formatStateUsing(fn ($state): string => number_format((float) $state, 2, ',', ' ')),
                     TextEntry::make('district')->label('Район')->placeholder('—'),
                     TextEntry::make('address')->label('Площадка'),
                     TextEntry::make('cash_income')->label('Получено наличными')->money('RUB')->visible(fn (BunkerPickupReport $record): bool => $record->cash_income !== null),
@@ -105,6 +107,11 @@ class BunkerPickupReportResource extends Resource
                         ]),
                 ])
                 ->columnSpanFull(),
+            Section::make('Корректировки и сверка счёта')
+                ->visible(fn (): bool => static::correctionsAvailable() && ! (Filament::auth()->user() instanceof CounterpartyUser))
+                ->schema([ViewEntry::make('volume_history')->hiddenLabel()
+                    ->view('filament.infolists.components.pickup-volume-corrections')
+                    ->viewData(fn (BunkerPickupReport $record): array => ['report' => $record])])->columnSpanFull(),
             Section::make('Фото и документы')
                 ->schema([
                     ViewEntry::make('files')
@@ -145,6 +152,9 @@ class BunkerPickupReportResource extends Resource
                     ->visible(fn (): bool => ! (Filament::auth()->user() instanceof CounterpartyUser))
                     ->color(fn (?string $state): string => filled($state) ? 'primary' : 'gray')
                     ->url(fn (?string $state): ?string => static::counterpartySearchUrl($state)),
+                TextColumn::make('invoice_review')->label('Сверка счёта')->badge()->color('warning')
+                    ->visible(fn (): bool => static::correctionsAvailable() && ! (Filament::auth()->user() instanceof CounterpartyUser))
+                    ->state(fn (BunkerPickupReport $record): string => $record->work?->invoice_review_required ? 'Требует сверки счёта' : '—'),
                 TextColumn::make('report_type')->label('Тип')->formatStateUsing(fn (?string $state): string => $state === 'hourly' ? 'Почасовая работа' : ($state === 'trip' ? 'Ходка' : 'Бункеры'))->badge(),
                 TextColumn::make('items_count')->label('Бункеров')->counts('items')
                     ->formatStateUsing(fn ($state, BunkerPickupReport $record): string => $record->report_type !== 'bunker' ? '—' : (string) $state),
@@ -173,6 +183,12 @@ class BunkerPickupReportResource extends Resource
                     ->color(fn (BunkerPickupReport $record): string => $record->waybill_required && $record->waybills_count === 0 ? 'warning' : 'success'),
             ])
             ->filters([
+                TernaryFilter::make('invoice_review_required')->label('Требует сверки счёта')
+                    ->visible(fn (): bool => static::correctionsAvailable() && ! (Filament::auth()->user() instanceof CounterpartyUser))
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereHas('work', fn (Builder $work): Builder => $work->where('invoice_review_required', true)),
+                        false: fn (Builder $query): Builder => $query->whereDoesntHave('work', fn (Builder $work): Builder => $work->where('invoice_review_required', true)),
+                    ),
                 TernaryFilter::make('missing_waybill')
                     ->label('Нет обязательного талона')
                     ->queries(
@@ -194,10 +210,18 @@ class BunkerPickupReportResource extends Resource
     {
         $query = parent::getEloquentQuery()->withCount(['items', 'sitePhotos', 'waybills']);
         $user = Filament::auth()->user();
+        if (static::correctionsAvailable()) { $query->with('work.invoice'); }
 
         return $user instanceof CounterpartyUser
             ? BunkerPickupReportScope::apply($query, $user)
             : $query;
+    }
+
+    public static function correctionsAvailable(): bool
+    {
+        return SchemaFacade::hasTable('bunker_pickup_volume_corrections')
+            && SchemaFacade::hasColumn('works', 'pickup_submission_key')
+            && SchemaFacade::hasColumn('bunker_pickup_reports', 'volume_revision');
     }
 
     public static function getPages(): array

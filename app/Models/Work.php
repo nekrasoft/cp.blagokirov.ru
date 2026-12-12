@@ -22,6 +22,7 @@ class Work extends Model
         'revenue',
         'billing_unit',
         'tariff',
+        'pickup_submission_key',
         'sheet_row_hash',
         'invoice_id',
         'created_at',
@@ -29,6 +30,10 @@ class Work extends Model
 
     protected $casts = [
         'date' => 'date',
+        'volume_sync_pending' => 'boolean',
+        'invoice_review_required' => 'boolean',
+        'invoice_review_details' => 'array',
+        'invoice_review_resolved_at' => 'datetime',
         'volume' => 'decimal:2',
         'revenue' => 'decimal:2',
         'tariff' => 'decimal:2',

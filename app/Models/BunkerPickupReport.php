@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class BunkerPickupReport extends Model
 {
@@ -20,10 +21,23 @@ class BunkerPickupReport extends Model
         'billing_units' => 'decimal:2',
         'trips_count' => 'integer',
         'trip_volume_m3' => 'decimal:2',
+        'corrected_volume_m3' => 'decimal:2',
+        'volume_revision' => 'integer',
+        'sheet_row' => 'array',
         'cash_income' => 'decimal:2',
         'completed_at' => 'datetime',
         'created_at' => 'datetime',
     ];
+
+    public function work(): HasOne
+    {
+        return $this->hasOne(Work::class, 'pickup_submission_key', 'submission_key');
+    }
+
+    public function volumeCorrections(): HasMany
+    {
+        return $this->hasMany(BunkerPickupVolumeCorrection::class, 'report_id')->orderBy('revision');
+    }
 
     public function counterparty(): BelongsTo
     {
