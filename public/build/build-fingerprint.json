@@ -1,6 +1,6 @@
 {
   "algorithm": "sha256:build-source-files-normalized:v2",
-  "fingerprint": "a6987491f1be7124826cb4bb6103580ef5f9ed42a79430a480de91828a638e67",
+  "fingerprint": "3f737624b3ccba84b56d40fc58fbcbb2e2f500fa82fcfb822c0c3dfce3c2c53b",
   "files": [
     "app/Filament/Admin/Pages/AdminDashboard.php",
     "app/Filament/Auth/CounterpartyLogin.php",
@@ -72,6 +72,7 @@
     "app/Filament/Support/DriverWorkTimeSummary.php",
     "app/Filament/Support/RuntimeSchemaCache.php",
     "app/Filament/Support/TailAdminTheme.php",
+    "app/Filament/Support/WorkCounterpartyActions.php",
     "app/Filament/Widgets/UnpaidInvoicesWarning.php",
     "package.json",
     "resources/css/app.css",
@@ -92,6 +93,7 @@
     "resources/views/filament/tailadmin/navigation-search-sync.blade.php",
     "resources/views/filament/tailadmin/theme-toggle.blade.php",
     "resources/views/filament/widgets/unpaid-invoices-warning.blade.php",
+    "resources/views/filament/work-counterparty-history.blade.php",
     "resources/views/vendor/filament-panels/components/logo.blade.php",
     "resources/views/welcome.blade.php",
     "vite.config.js"

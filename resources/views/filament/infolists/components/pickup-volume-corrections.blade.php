@@ -3,6 +3,9 @@
     @if($work?->invoice_review_required)
         @php($details = $work->invoice_review_details ?? [])
         <p><strong>Требует сверки счёта №{{ $work->invoice?->invoice_number ?? $work->invoice_id }}</strong></p>
+        @if (isset($details['counterparty_after']))
+            <p>Контрагент: {{ $details['counterparty_before'] ?? '—' }} → {{ $details['counterparty_after'] }}. Счёт автоматически не изменён.</p>
+        @endif
         <p>Объём: {{ $details['volume_before'] ?? '—' }} → {{ $details['volume_after'] ?? '—' }} м³.</p>
         <p>Сумма: {{ $details['revenue_before'] ?? '—' }} → {{ $details['revenue_after'] ?? '—' }} ₽.
             Разница: {{ number_format((float) ($details['revenue_after'] ?? 0) - (float) ($details['revenue_before'] ?? 0), 2, ',', ' ') }} ₽.</p>

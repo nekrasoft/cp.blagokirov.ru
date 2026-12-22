@@ -72,6 +72,8 @@ class WorkResource extends Resource
         if (static::hasColumn('counterparty_name')) {
             $components[] = TextInput::make('counterparty_name')
                 ->label('Контрагент (имя из работ)')
+                ->disabled(fn (string $operation): bool => $operation === 'edit')
+                ->dehydrated(fn (string $operation): bool => $operation !== 'edit')
                 ->required()
                 ->maxLength(255);
         }

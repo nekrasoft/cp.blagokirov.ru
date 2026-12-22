@@ -6,6 +6,7 @@ use App\Filament\Resources\BunkerPickupReportResource;
 use App\Models\User;
 use App\Services\BunkerPickupWaybillService;
 use App\Services\PickupVolumeCorrectionService;
+use App\Filament\Support\WorkCounterpartyActions;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Hidden;
@@ -82,6 +83,8 @@ class ViewBunkerPickupReport extends ViewRecord
                     $this->getRecord()->refresh();
                     Notification::make()->title('Корректировка ожидает доставки в таблицу')->warning()->send();
                 }),
+            WorkCounterpartyActions::change(fn () => app(PickupVolumeCorrectionService::class)->linkedWork($this->getRecord()), fn () => $this->getRecord()),
+            WorkCounterpartyActions::history(fn () => app(PickupVolumeCorrectionService::class)->linkedWork($this->getRecord())),
             Action::make('resolveInvoiceReview')
                 ->label('Отметить сверку счёта выполненной')
                 ->visible(fn (): bool => $this->canManageCorrections() && ($this->getRecord()->work?->invoice_review_required ?? false))

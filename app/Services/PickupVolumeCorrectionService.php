@@ -46,6 +46,9 @@ class PickupVolumeCorrectionService
                 throw ValidationException::withMessages(['volume' => 'Сначала синхронизируйте работу из таблицы, начиная с даты отчёта.']);
             }
             $work = Work::query()->lockForUpdate()->findOrFail($linked->id);
+            if ($work->volume_sync_pending) {
+                throw ValidationException::withMessages(['volume' => 'Дождитесь доставки предыдущей корректировки работы.']);
+            }
             if ($work->invoice_id !== $expectedInvoiceId) {
                 throw ValidationException::withMessages(['volume' => 'Привязка к счёту изменилась. Откройте форму заново и подтвердите корректировку с учётом счёта.']);
             }
