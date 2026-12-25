@@ -757,8 +757,39 @@ final class DashboardMetrics
     public static function monthlyWorkSummary(CarbonInterface|string|null $month = null, ?CounterpartyUser $counterpartyUser = null): array
     {
         $month = self::monthlyWorkSummaryMonth($month);
-        $start = $month->startOfMonth();
-        $end = $month->endOfMonth();
+        return [
+            'month' => $month,
+            'month_key' => $month->format('Y-m'),
+            'month_label' => self::monthName($month).' '.$month->format('Y'),
+            'month_label_upper' => self::monthName($month, uppercase: true),
+            'period_label' => self::monthName($month).' '.$month->format('Y'),
+            ...self::workSummaryBetween($month->startOfMonth(), $month->endOfMonth(),
+                'ИТОГО ЗА '.self::monthName($month, uppercase: true), $counterpartyUser),
+        ];
+    }
+
+    public static function yearlyWorkSummary(?string $year = null, ?CounterpartyUser $counterpartyUser = null): array
+    {
+        $year = is_string($year) && preg_match('/^\d{4}$/D', $year) && (int) $year >= 1900 && (int) $year <= 9998
+            ? (int) $year : CarbonImmutable::now()->year;
+        $start = CarbonImmutable::create($year, 1, 1)->startOfDay();
+        return [
+            'year' => $year,
+            'period_label' => $year.' год',
+            ...self::workSummaryBetween($start, $start->endOfYear(), 'ИТОГО ЗА '.$year.' ГОД', $counterpartyUser),
+        ];
+    }
+
+    public static function yearlyWorkSummaryYearOptions(?CounterpartyUser $counterpartyUser = null): array
+    {
+        $current = CarbonImmutable::now()->year;
+        $first = self::firstMonthlyWorkSummaryMonth($counterpartyUser)?->year ?? $current;
+        $years = range($current, min($first, $current));
+        return array_combine($years, array_map(strval(...), $years));
+    }
+
+    private static function workSummaryBetween(CarbonImmutable $start, CarbonImmutable $end, string $totalLabel, ?CounterpartyUser $counterpartyUser): array
+    {
         $rows = [];
 
         if (self::canBuildMonthlyWorkSummary()) {
@@ -771,7 +802,7 @@ final class DashboardMetrics
         $rows = array_values(array_map(self::formatMonthlySummaryRow(...), $rows));
         $totals = self::formatMonthlySummaryRow([
             'key' => 'total',
-            'name' => 'ИТОГО ЗА '.self::monthName($month, uppercase: true),
+            'name' => $totalLabel,
             'quantity' => array_sum(array_column($rows, 'quantity')),
             'volume' => array_sum(array_column($rows, 'volume')),
             'revenue' => array_sum(array_column($rows, 'revenue')),
@@ -779,10 +810,6 @@ final class DashboardMetrics
         ]);
 
         return [
-            'month' => $month,
-            'month_key' => $month->format('Y-m'),
-            'month_label' => self::monthName($month).' '.$month->format('Y'),
-            'month_label_upper' => self::monthName($month, uppercase: true),
             'rows' => $rows,
             'totals' => $totals,
             'has_data' => $rows !== [],

@@ -170,7 +170,7 @@
             @empty
                 <tr>
                     <td colspan="5" class="blago-work-summary__empty">
-                        Нет данных за выбранный месяц.
+                        Нет данных за выбранный период.
                     </td>
                 </tr>
             @endforelse

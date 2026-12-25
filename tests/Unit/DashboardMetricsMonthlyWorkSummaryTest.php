@@ -114,6 +114,59 @@ class DashboardMetricsMonthlyWorkSummaryTest extends TestCase
         ], array_column($summary['rows'], 'name'));
     }
 
+    public function test_year_summary_respects_year_boundaries_payment_dates_and_counterparty_scope(): void
+    {
+        DB::table('invoices')->insert([
+            ['id' => 1, 'counterparty_id' => 10, 'paid_amount' => 1200, 'paid_at' => '2026-01-15 12:00:00'],
+            ['id' => 2, 'counterparty_id' => 10, 'paid_amount' => 100, 'paid_at' => '2026-12-31 23:59:59'],
+            ['id' => 3, 'counterparty_id' => 10, 'paid_amount' => 300, 'paid_at' => '2027-01-01 00:00:00'],
+            ['id' => 4, 'counterparty_id' => 20, 'paid_amount' => 900, 'paid_at' => '2026-06-01 12:00:00'],
+        ]);
+        DB::table('works')->insert([
+            ['date' => '2025-12-31', 'structure' => 'ЮЛ - Контейнеры', 'object_count' => '1', 'revenue' => 1200, 'invoice_id' => 1],
+            ['date' => '2026-01-01', 'structure' => 'ЮЛ - Контейнеры', 'object_count' => '2', 'revenue' => 200, 'invoice_id' => 2],
+            ['date' => '2026-12-31', 'structure' => 'ЮЛ - Контейнеры', 'object_count' => '3', 'revenue' => 300, 'invoice_id' => 3],
+            ['date' => '2027-01-01', 'structure' => 'ЮЛ - Контейнеры', 'object_count' => '4', 'revenue' => 400, 'invoice_id' => null],
+            ['date' => '2026-06-01', 'structure' => 'ЮЛ - Контейнеры', 'object_count' => '9', 'revenue' => 900, 'invoice_id' => 4],
+        ]);
+        $user = $this->counterpartyUser();
+        $summary = DashboardMetrics::yearlyWorkSummary('2026', $user);
+        $this->assertSame('2026 год', $summary['period_label']);
+        $this->assertSame('ИТОГО ЗА 2026 ГОД', $summary['totals']['name']);
+        $this->assertSame(500.0, $summary['totals']['revenue']);
+        $this->assertSame(1300.0, $summary['totals']['received']);
+        $this->assertSame(5.0, $summary['totals']['quantity']);
+        $this->assertSame(40.0, $summary['totals']['volume']);
+        $totals = array_fill_keys(['quantity', 'volume', 'revenue', 'received'], 0.0);
+        for ($month = 1; $month <= 12; $month++) {
+            $monthly = DashboardMetrics::monthlyWorkSummary(sprintf('2026-%02d', $month), $user);
+            foreach ($totals as $field => $value) { $totals[$field] += $monthly['totals'][$field]; }
+        }
+        foreach ($totals as $field => $value) { $this->assertEqualsWithDelta($value, $summary['totals'][$field], 0.01); }
+    }
+
+    public function test_year_summary_includes_cash_receipts_and_has_an_empty_state(): void
+    {
+        DB::table('works')->insert([
+            'date' => '2026-07-01', 'structure' => 'ФЛ - Вывоз мусора', 'object_count' => '1', 'revenue' => 500,
+        ]);
+        $summary = DashboardMetrics::yearlyWorkSummary('2026');
+        $this->assertSame(500.0, $summary['totals']['revenue']);
+        $this->assertSame(500.0, $summary['totals']['received']);
+        $this->assertFalse(DashboardMetrics::yearlyWorkSummary('2025')['has_data']);
+    }
+
+    public function test_year_options_include_historical_works_and_payment_years(): void
+    {
+        \Carbon\CarbonImmutable::setTestNow('2026-12-25');
+        try {
+            DB::table('invoices')->insert(['counterparty_id' => 10, 'paid_amount' => 10, 'paid_at' => '2024-12-31 23:59:59']);
+            DB::table('works')->insert(['date' => '2025-06-13', 'structure' => 'ЮЛ - Контейнеры', 'revenue' => 20]);
+            $this->assertSame([2026 => '2026', 2025 => '2025', 2024 => '2024'], DashboardMetrics::yearlyWorkSummaryYearOptions());
+            $this->assertSame(2026, DashboardMetrics::yearlyWorkSummary('bad')['year']);
+        } finally { \Carbon\CarbonImmutable::setTestNow(); }
+    }
+
     /**
      * @param  array<int, array{name: string}>  $rows
      * @return array<string, mixed>

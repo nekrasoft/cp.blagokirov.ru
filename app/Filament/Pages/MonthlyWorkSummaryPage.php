@@ -26,10 +26,16 @@ class MonthlyWorkSummaryPage extends Page
     protected static ?int $navigationSort = 30;
 
     public ?string $month = null;
+    public string $period = 'month';
+    public ?string $year = null;
 
     public function mount(): void
     {
         $this->month = DashboardMetrics::monthlyWorkSummaryMonth(request()->query('month'))->format('Y-m');
+        $this->period = request()->query('period') === 'year' ? 'year' : 'month';
+        $year = request()->query('year');
+        $this->year = is_string($year) && array_key_exists($year, DashboardMetrics::yearlyWorkSummaryYearOptions())
+            ? $year : substr($this->month, 0, 4);
     }
 
     public static function canAccess(): bool
@@ -41,9 +47,11 @@ class MonthlyWorkSummaryPage extends Page
     {
         return [
             Action::make('currentMonth')
-                ->label('Текущий месяц')
+                ->label(fn (): string => $this->period === 'year' ? 'Текущий год' : 'Текущий месяц')
                 ->icon(Heroicon::OutlinedCalendarDays)
                 ->url(fn (): string => static::getUrl([
+                    'period' => $this->period,
+                    'year' => now()->format('Y'),
                     'month' => DashboardMetrics::monthlyWorkSummaryMonth()->format('Y-m'),
                 ])),
         ];
@@ -55,7 +63,12 @@ class MonthlyWorkSummaryPage extends Page
     protected function getViewData(): array
     {
         return [
-            'summary' => DashboardMetrics::monthlyWorkSummary($this->month),
+            'summary' => $this->period === 'year'
+                ? DashboardMetrics::yearlyWorkSummary($this->year)
+                : DashboardMetrics::monthlyWorkSummary($this->month),
+            'selectedPeriod' => $this->period,
+            'selectedYear' => $this->year,
+            'yearOptions' => DashboardMetrics::yearlyWorkSummaryYearOptions(),
             'monthOptions' => DashboardMetrics::monthlyWorkSummaryMonthOptions(),
             'selectedMonth' => DashboardMetrics::monthlyWorkSummaryMonth($this->month)->format('Y-m'),
         ];
