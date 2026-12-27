@@ -40,7 +40,7 @@ class HourlyPickupReportTest extends TestCase
     public function test_hourly_operation_type_is_available(): void
     {
         $method = new \ReflectionMethod(\App\Filament\Resources\CounterpartyResource::class, 'operationTypeOptions');
-        $this->assertSame('Почасовая работа', $method->invoke(null)['hourly_work']);
+        $this->assertSame('Аренда техники', $method->invoke(null)['hourly_work']);
     }
 
     public function test_hourly_reports_and_files_obey_counterparty_and_district_scope(): void

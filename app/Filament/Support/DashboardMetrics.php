@@ -1399,6 +1399,9 @@ final class DashboardMetrics
     private static function monthlySummaryCategoryName(Work $work): string
     {
         $structure = trim((string) ($work->structure ?? ''));
+        if ($structure === 'ЮЛ - Почасовая работа') {
+            $structure = 'ЮЛ - Аренда техники';
+        }
         $operation = trim((string) ($work->operation ?? ''));
 
         if ($structure !== '') {

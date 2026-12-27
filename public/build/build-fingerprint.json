@@ -1,6 +1,6 @@
 {
   "algorithm": "sha256:build-source-files-normalized:v2",
-  "fingerprint": "dfa6e2ee9937a2f07a3ee456581802f725fb01836dc2af92d8850160107414fd",
+  "fingerprint": "d7b6a1117841db75261c0b41585849f61308a7e6fa1c08592d7cb6421105c3aa",
   "files": [
     "app/Filament/Admin/Pages/AdminDashboard.php",
     "app/Filament/Auth/CounterpartyLogin.php",

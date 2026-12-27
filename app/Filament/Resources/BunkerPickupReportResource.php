@@ -51,7 +51,7 @@ class BunkerPickupReportResource extends Resource
         return $schema->components([
             Section::make('Вывоз')
                 ->schema([
-                    TextEntry::make('report_type')->label('Тип вывоза')->formatStateUsing(fn (?string $state): string => $state === 'hourly' ? 'Почасовая работа' : ($state === 'trip' ? 'Ходка' : 'Бункеры')),
+                    TextEntry::make('report_type')->label('Тип вывоза')->formatStateUsing(fn (?string $state): string => $state === 'hourly' ? 'Аренда техники' : ($state === 'trip' ? 'Ходка' : 'Бункеры')),
                     TextEntry::make('completed_at')->label('Дата')->dateTime('d.m.Y H:i'),
                     TextEntry::make('contractor')->label('Контрагент'),
                     TextEntry::make('driver_name')->label('Водитель')->placeholder('Не указан'),
@@ -85,7 +85,7 @@ class BunkerPickupReportResource extends Resource
                     TextEntry::make('address')->label('Площадка'),
                     TextEntry::make('cash_income')->label('Получено наличными')->money('RUB')->visible(fn (BunkerPickupReport $record): bool => $record->cash_income !== null),
                 ])->columns(2)->columnSpanFull(),
-            Section::make('Почасовая работа')
+            Section::make('Аренда техники')
                 ->visible(fn (BunkerPickupReport $record): bool => $record->report_type === 'hourly')
                 ->schema([
                     TextEntry::make('district')->label('Район')->placeholder('—'),
@@ -159,7 +159,7 @@ class BunkerPickupReportResource extends Resource
                 TextColumn::make('invoice_review')->label('Сверка счёта')->badge()->color('warning')
                     ->visible(fn (): bool => static::correctionsAvailable() && ! (Filament::auth()->user() instanceof CounterpartyUser))
                     ->state(fn (BunkerPickupReport $record): string => $record->work?->invoice_review_required ? 'Требует сверки счёта' : '—'),
-                TextColumn::make('report_type')->label('Тип')->formatStateUsing(fn (?string $state): string => $state === 'hourly' ? 'Почасовая работа' : ($state === 'trip' ? 'Ходка' : 'Бункеры'))->badge(),
+                TextColumn::make('report_type')->label('Тип')->formatStateUsing(fn (?string $state): string => $state === 'hourly' ? 'Аренда техники' : ($state === 'trip' ? 'Ходка' : 'Бункеры'))->badge(),
                 TextColumn::make('items_count')->label('Бункеров')->counts('items')
                     ->formatStateUsing(fn ($state, BunkerPickupReport $record): string => $record->report_type !== 'bunker' ? '—' : (string) $state),
                 TextColumn::make('trips_count')->label('Ходок')->placeholder('—'),

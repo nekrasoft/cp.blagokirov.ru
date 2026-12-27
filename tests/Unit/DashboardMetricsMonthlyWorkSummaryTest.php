@@ -171,6 +171,19 @@ class DashboardMetricsMonthlyWorkSummaryTest extends TestCase
      * @param  array<int, array{name: string}>  $rows
      * @return array<string, mixed>
      */
+    public function test_old_and_new_rental_structures_share_one_summary_category(): void
+    {
+        DB::table('works')->insert([
+            ['date'=>'2026-12-11','structure'=>'ЮЛ - Почасовая работа','object_count'=>'2.5','revenue'=>10000],
+            ['date'=>'2026-12-12','structure'=>'ЮЛ - Аренда техники','object_count'=>'1.5','revenue'=>6000],
+        ]);
+        $summary = DashboardMetrics::monthlyWorkSummary('2026-12');
+        $this->assertCount(1, $summary['rows']);
+        $this->assertSame('ЮЛ - Аренда техники', $summary['rows'][0]['name']);
+        $this->assertSame(4.0, $summary['rows'][0]['quantity']);
+        $this->assertSame(16000.0, $summary['totals']['revenue']);
+    }
+
     private function rowByName(array $rows, string $name): array
     {
         foreach ($rows as $row) {
